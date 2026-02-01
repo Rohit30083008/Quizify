@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QUIZIFY - Smart Edition</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+
+    <style>
+        /* --- THEME & VARIABLES --- */
+        :root {
+            --primary-grad: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --bg-grad: linear-gradient(-45deg, #ee7752, #e73c7e, #23a6d5, #23d5ab);
+            --glass-bg: rgba(255, 255, 255, 0.85);
+            --glass-border: rgba(255, 255, 255, 0.3);
+            --text-color: #2d3748;
+            --text-light: #718096;
+            --danger: #e53e3e;
+            --success: #48bb78;
+            --warning: #ed8936;
+            --shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
+            --radius: 24px;
+            --transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        body.dark {
+            --bg-grad: linear-gradient(-45deg, #1a1a2e, #16213e, #0f3460);
+            --glass-bg: rgba(26, 32, 44, 0.95);
+            --text-color: #f7fafc;
+            --text-light: #a0aec0;
+        }
+
+        * { 
+            box-sizing: border-box; 
+            outline: none; 
+            -webkit-tap-highlight-color: transparent; 
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            margin: 0; 
+            padding: 0; 
+            min-height: 100vh;
+            background: var(--bg-grad); 
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+            color: var(--text-color);
+            display: flex; 
+            justify-content: center; 
+            align-items: center;
+            overflow-x: hidden;
+        }
+
+        @keyframes gradientBG { 
+            0% { background-position: 0% 50%; } 
+            50% { background-position: 100% 50%; } 
+            100% { background-position: 0% 50%; } 
+        }
+
+        /* --- LANDING UI --- */
+        #landingPage {
+            position: fixed; 
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%;
+            background: var(--bg-grad); 
+            background-size: 400% 400%;
+            z-index: 9999; 
+            display: flex; 
+            flex-direction: column;
+            justify-content: center; 
+            align-items: center; 
+            text-align: center;
+            transition: transform 0.8s cubic-bezier(0.77, 0, 0.175, 1);
+        }
+        
+        .portal-circle {
+            width: 180px; 
+            height: 180px; 
+            border-radius: 50%;
+            background: var(--glass-bg); 
+            display: flex; 
+            justify-content: center; 
+            align-items: center;
+            position: relative; 
+            box-shadow: 0 0 50px rgba(255,255,255,0.2);
+            border: 6px solid rgba(255,255,255,0.3); 
+            margin-bottom: 30px;
+            animation: pulseCircle 3s infinite ease-in-out;
+        }
+        
+        .about-w-circle {
+            width: 70px; 
+            height: 70px; 
+            border-radius: 50%;
+            background: #764ba2; 
+            color: white; 
+            display: flex;
+            justify-content: center; 
+            align-items: center; 
+            font-size: 10px;
+            font-weight: 800; 
+            text-align: center; 
+            line-height: 1.2;
+            position: absolute; 
+            bottom: -5px; 
+            right: -5px;
+            border: 3px solid white; 
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        
+        .portal-circle i { 
+            font-size: 70px; 
+            background: var(--primary-grad); 
+            -webkit-background-clip: text; 
+            background-clip: text; 
+            color: transparent; 
+        }
+        
+        .landing-text h1 { 
+            font-size: 2.2rem; 
+            margin: 0; 
+            font-weight: 800; 
+            color: white; 
+        }
+        
+        .landing-text p { 
+            font-size: 1rem; 
+            color: rgba(255,255,255,0.9); 
+            margin: 10px 0 30px 0; 
+        }
+        
+        .hide-landing { 
+            transform: translateY(-100%); 
+        }
+
+        /* --- AUTH SCREEN --- */
+        #authScreen {
+            text-align: center;
+            width: 100%;
+        }
+        
+        .auth-card {
+            padding: 20px 0;
+        }
+        
+        .auth-tabs {
+            display: flex;
+            margin-bottom: 20px;
+            border-radius: 12px;
+            overflow: hidden;
+            background: rgba(0,0,0,0.05);
+        }
+        
+        .auth-tab {
+            flex: 1;
+            padding: 12px;
+            background: transparent;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        
+        .auth-tab.active {
+            background: var(--primary-grad);
+            color: white;
+        }
+        
+        /* --- MAIN APP UI --- */
+        .container {
+            width: 95%; 
+            max-width: 550px;
+            background: var(--glass-bg); 
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border); 
+            border-radius: var(--radius);
+            box-shadow: var(--shadow); 
+            padding: 30px;
+            position: relative; 
+            max-height: 90vh; 
+            overflow-y: auto;
+        }
+
+        .btn {
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            gap: 10px;
+            width: 100%; 
+            padding: 15px; 
+            margin: 10px 0;
+            background: var(--primary-grad); 
+            color: white;
+            border: none; 
+            border-radius: 16px; 
+            cursor: pointer;
+            font-size: 15px; 
+            font-weight: 600; 
+            transition: var(--transition);
+        }
+        
+        .btn:active { 
+            transform: scale(0.98); 
+        }
+        
+        .btn.secondary { 
+            background: transparent; 
+            border: 2px solid rgba(102, 126, 234, 0.3); 
+            color: var(--text-color); 
+        }
+        
+        .btn.danger { 
+            background: var(--danger); 
+            color: white; 
+            border: none; 
+        }
+        
+        .btn.warning { 
+            background: var(--warning); 
+            color: white; 
+            border: none; 
+        }
+
+        /* Inputs & Options */
+        input, select, textarea {
+            width: 100%; 
+            padding: 14px; 
+            margin-bottom: 12px;
+            border: 1px solid rgba(0,0,0,0.1); 
+            border-radius: 14px;
+            background: rgba(255,255,255,0.5); 
+            font-family: inherit; 
+            color: var(--text-color);
+            font-size: 14px;
+        }
+        
+        .option {
+            padding: 16px; 
+            background: rgba(255,255,255,0.6); 
+            margin: 10px 0;
+            border-radius: 14px; 
+            cursor: pointer; 
+            transition: var(--transition);
+            border: 1px solid rgba(0,0,0,0.05); 
+            font-weight: 500; 
+            position: relative;
+        }
+        
+        .option:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        
+        .correct { 
+            background: var(--success) !important; 
+            color: white; 
+            border-color: var(--success); 
+        }
+        
+        .wrong { 
+            background: var(--danger) !important; 
+            color: white; 
+            border-color: var(--danger); 
+        }
+
+        /* Question List Styles (For Review) */
+        .q-card {
+            background: rgba(255,255,255,0.5); 
+            padding: 15px; 
+            border-radius: 12px;
+            margin-bottom: 10px; 
+            border: 1px solid rgba(0,0,0,0.05);
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center;
+        }
+        
+        .q-card div { 
+            overflow: hidden; 
+            text-overflow: ellipsis; 
+            white-space: nowrap; 
+            max-width: 70%; 
+            font-size: 14px; 
+        }
+        
+        .q-actions { 
+            display: flex; 
+            gap: 10px; 
+        }
+        
+        .icon-btn { 
+            width: 35px; 
+            height: 35px; 
+            border-radius: 50%; 
+            border: none; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            cursor: pointer; 
+        }
+
+        /* Stats & Utils */
+        .stats-grid { 
+            display: grid; 
+            grid-template-columns: 1fr 1fr; 
+            gap: 15px; 
+            margin-bottom: 20px; 
+        }
+        
+        .stat-card { 
+            background: rgba(0,0,0,0.03); 
+            padding: 15px; 
+            border-radius: 16px; 
+            text-align: center; 
+        }
+        
+        .dark-mode-toggle { 
+            position: absolute; 
+            top: 25px; 
+            right: 25px; 
+            cursor: pointer; 
+            z-index: 100; 
+            font-size: 1.2rem; 
+        }
+        
+        /* Score Modal */
+        .score-modal {
+            position: fixed; 
+            top: 50%; 
+            left: 50%; 
+            transform: translate(-50%, -50%);
+            background: var(--glass-bg); 
+            padding: 30px; 
+            border-radius: 24px;
+            text-align: center; 
+            display: none; 
+            z-index: 1001; 
+            width: 85%; 
+            max-width: 350px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+        }
+
+        /* Progress Bar */
+        .progress-container {
+            width: 100%; 
+            height: 6px; 
+            background: rgba(0,0,0,0.1); 
+            border-radius: 10px; 
+            margin-bottom: 20px;
+        }
+        
+        .progress-bar {
+            height: 100%; 
+            width: 0%; 
+            background: var(--primary-grad); 
+            transition: 0.3s;
+            border-radius: 10px;
+        }
+
+        /* User Info */
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid rgba(0,0,0,0.1);
+        }
+        
+        .user-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: var(--primary-grad);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+        }
+
+        /* Loading Spinner */
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+        }
+        
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @keyframes pulseCircle { 
+            0%, 100% { transform: scale(1); } 
+            50% { transform: scale(1.05); } 
+        }
+        
+        /* Toast Message */
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: var(--primary-grad);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 50px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+            z-index: 10000;
+            transition: transform 0.3s ease;
+            font-size: 14px;
+        }
+        
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+        }
+        
+        /* Error Message */
+        .error-message {
+            color: var(--danger);
+            font-size: 12px;
+            text-align: center;
+            margin: 5px 0 15px 0;
+            min-height: 18px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="landingPage">
+    <div class="portal-circle">
+        <i class="fas fa-graduation-cap"></i>
+        <div class="about-w-circle">ABOUT<br>TO HELP</div>
+    </div>
+    <div class="landing-text">
+        <h1>QUIZIFY</h1>
+        <p>"MADE BY <b>Rohit Yadav😍"</b></p>
+        <button class="btn" onclick="enterApp()" style="width: 220px; margin: 0 auto; background: white; color: #764ba2;">
+            GET STARTED 💪<i class="fas fa-arrow-right"></i>
+        </button>
+    </div>
+</div>
+
+<div class="container" id="app" style="display: none;">
+    <div class="dark-mode-toggle" onclick="toggleDarkMode()">
+        <i class="fas fa-moon"></i>
+    </div>
+
+    <div class="user-info" id="userInfo" style="display: none;">
+        <div class="user-avatar" id="userAvatar">U</div>
+        <div>
+            <div style="font-weight: 600;" id="userName">User</div>
+            <div style="font-size: 11px; color: var(--text-light);" id="userEmail"></div>
+        </div>
+    </div>
+
+    <div id="authScreen" style="display: none;">
+        <h2 style="margin-top:0;">Welcome to Quiz App</h2>
+        <p style="color:var(--text-light); font-size:13px;">Login or create account to continue</p>
+        
+        <div class="auth-card">
+            <div class="auth-tabs">
+                <button class="auth-tab active" onclick="switchAuthTab('login')">Login</button>
+                <button class="auth-tab" onclick="switchAuthTab('register')">Register</button>
+            </div>
+            
+            <div id="loginForm">
+                <input type="email" id="loginEmail" placeholder="Email Address">
+                <input type="password" id="loginPassword" placeholder="Password">
+                <div class="error-message" id="loginError"></div>
+                <button class="btn" onclick="loginUser()" id="loginBtn">
+                    <span>Login</span>
+                </button>
+            </div>
+            
+            <div id="registerForm" style="display: none;">
+                <input type="text" id="registerName" placeholder="Full Name">
+                <input type="email" id="registerEmail" placeholder="Email Address">
+                <input type="password" id="registerPassword" placeholder="Password (min. 6 chars)">
+                <div class="error-message" id="registerError"></div>
+                <button class="btn" onclick="registerUser()" id="registerBtn">
+                    <span>Create Account</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="homeScreen" style="display: none;">
+        <h1 style="background: var(--primary-grad); -webkit-background-clip: text; background-clip: text; color: transparent;">Dashboard</h1>
+        <p style="color:var(--text-light); margin-bottom:20px; font-size:13px;">Welcome back to your QUIZIFY Main Dashboard.</p>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div style="font-size:24px; font-weight:700; color:#667eea;" id="totalQStat">0</div>
+                <div style="font-size:10px; color:var(--text-light);">TOTAL QUESTIONS</div>
+            </div>
+            <div class="stat-card">
+                <div style="font-size:24px; font-weight:700; color:#667eea;" id="testsTakenStat">0</div>
+                <div style="font-size:10px; color:var(--text-light);">TESTS COMPLETED</div>
+            </div>
+        </div>
+        
+        <button class="btn" onclick="showScreen('dailyTest')"><i class="fas fa-play"></i> START QUIZ</button>
+        
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+            <button class="btn secondary" onclick="openAddScreen()"><i class="fas fa-plus"></i> Add Qs</button>
+            <button class="btn secondary" onclick="showScreen('manageList')"><i class="fas fa-edit"></i> Review</button>
+        </div>
+        
+        <button class="btn secondary" onclick="showScreen('settingsScreen')"><i class="fas fa-cog"></i> Settings & Backup</button>
+    </div>
+
+    <div id="addQuestion" style="display:none;">
+        <h2 id="addScreenTitle">Add Question</h2>
+        <select id="sectionSelect"></select>
+        <textarea id="questionText" placeholder="Write question here..." style="height:80px;"></textarea>
+        
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+            <input type="text" id="optionA" placeholder="Option A">
+            <input type="text" id="optionB" placeholder="Option B">
+            <input type="text" id="optionC" placeholder="Option C">
+            <input type="text" id="optionD" placeholder="Option D">
+        </div>
+        
+        <select id="correctAnswer">
+            <option value="0">Correct: Option A</option>
+            <option value="1">Correct: Option B</option>
+            <option value="2">Correct: Option C</option>
+            <option value="3">Correct: Option D</option>
+        </select>
+        
+        <textarea id="explanationText" placeholder="Explanation (Optional)" style="height:60px;"></textarea>
+        
+        <button class="btn" id="saveBtn" onclick="saveQuestion()">Save Question</button>
+        <button class="btn secondary" onclick="showScreen('homeScreen')">Back to Home</button>
+    </div>
+
+    <div id="manageList" style="display:none;">
+        <h2>All Questions</h2>
+        <input type="text" id="searchBar" placeholder="Search questions..." onkeyup="renderQuestionList()">
+        <div id="qListContainer" style="max-height: 400px; overflow-y: auto; margin-bottom: 20px;"></div>
+        <button class="btn secondary" onclick="showScreen('homeScreen')">Back to Home</button>
+    </div>
+
+    <div id="dailyTest" style="display:none;">
+        <h2>Quiz Setup</h2>
+        <label style="font-size:12px;">Number of Questions:</label>
+        <select id="numQuestions">
+            <option value="20">20 Questions</option>
+            <option value="30">30 Questions</option>
+            <option value="50">50 Questions</option>
+            <option value="100">100 Questions</option>
+            <option value="200">200 Questions</option>
+            <option value="300">300 Questions</option>
+            <option value="500">500 Questions</option>
+        </select>
+        <label style="font-size:12px;">Subject / Section:</label>
+        <select id="testSection"></select>
+        <label style="font-size:12px;">Timer per Question:</label>
+        <select id="timerSetting">
+            <option value="0">No Timer</option>
+            <option value="15">15 Seconds</option>
+            <option value="30">30 Seconds</option>
+            <option value="60">1 Minute</option>
+        </select>
+        <button class="btn" onclick="startTest()">Start Quiz</button>
+        <button class="btn secondary" onclick="showScreen('homeScreen')">Back to Home</button>
+    </div>
+
+    <div id="quizScreen" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+            <span id="progressText" style="font-size:13px; font-weight:700;">1/10</span>
+            <div style="background:#e53e3e; color:white; padding:4px 10px; border-radius:15px; font-size:12px; display:none;" id="timerBadge">
+                <i class="fas fa-clock"></i> <span id="timerVal">30</span>
+            </div>
+        </div>
+        <div class="progress-container">
+            <div id="progressBar" class="progress-bar"></div>
+        </div>
+        
+        <h3 id="qText" style="margin-bottom:20px; font-weight:600;"></h3>
+        
+        <div id="optionsContainer">
+            <div class="option" onclick="handleAnswer(0)" id="opt0"></div>
+            <div class="option" onclick="handleAnswer(1)" id="opt1"></div>
+            <div class="option" onclick="handleAnswer(2)" id="opt2"></div>
+            <div class="option" onclick="handleAnswer(3)" id="opt3"></div>
+        </div>
+
+        <div id="explanationBox" style="display:none; padding:15px; background:rgba(102,126,234,0.1); border-radius:14px; margin-top:20px; border-left: 4px solid #667eea;">
+            <h4 style="margin:0 0 5px 0; font-size:14px; color:#667eea;">Explanation:</h4>
+            <p id="explanationContent" style="font-size:13px; margin:0;"></p>
+            <button class="btn" onclick="nextQuestion()" style="margin-top:10px;">Next <i class="fas fa-arrow-right"></i></button>
+        </div>
+        
+        <button class="btn secondary" onclick="quitQuiz()" style="margin-top:20px;">Quit Quiz</button>
+    </div>
+
+    <div id="settingsScreen" style="display:none;">
+        <h2>Settings</h2>
+        
+        <div style="background:rgba(0,0,0,0.02); padding:15px; border-radius:15px; margin-bottom:20px;">
+            <h3>Sections & Counts</h3>
+            <input type="text" id="newSection" placeholder="New Section Name">
+            <button class="btn secondary" onclick="addSection()" style="margin-top:0;">Add Section</button>
+            <div id="sectionsList" style="margin-top:15px; display: flex; flex-direction: column; gap: 8px;"></div>
+        </div>
+
+        <div style="background:rgba(0,0,0,0.02); padding:15px; border-radius:15px; margin-bottom:20px;">
+            <h3>Data Backup</h3>
+            <p style="font-size: 11px; color: var(--text-light);">Smart Import will add only new questions and keep your old ones safe.</p>
+            <button class="btn" onclick="exportData()">Export Data (Save File)</button>
+            <button class="btn secondary" onclick="document.getElementById('fileInput').click()">Smart Import (Merge File)</button>
+            <input type="file" id="fileInput" style="display:none;" onchange="importData(this)">
+        </div>
+
+        <h3>History</h3>
+        <div id="resultsTable" style="max-height:150px; overflow-y:auto; font-size:12px;"></div>
+        
+        <button class="btn warning" onclick="showScreen('syncScreen')"><i class="fas fa-cloud"></i> Sync with Cloud</button>
+        <button class="btn danger" onclick="logout()" style="margin-top:10px;"><i class="fas fa-sign-out-alt"></i> Logout</button>
+        <button class="btn secondary" onclick="showScreen('homeScreen')">Back to Home</button>
+    </div>
+
+    <div id="syncScreen" style="display:none;">
+        <h2>Cloud Sync</h2>
+        <div style="text-align: center; padding: 30px 0;">
+            <i class="fas fa-cloud" style="font-size: 50px; color: #667eea; margin-bottom: 20px;"></i>
+            <p id="syncStatus">Last sync: Never</p>
+        </div>
+        <button class="btn" onclick="syncToCloud()"><i class="fas fa-cloud-upload-alt"></i> Upload to Cloud</button>
+        <button class="btn secondary" onclick="syncFromCloud()"><i class="fas fa-cloud-download-alt"></i> Download from Cloud</button>
+        <button class="btn secondary" onclick="showScreen('settingsScreen')">Back to Settings</button>
+    </div>
+</div>
+
+<div class="score-modal" id="scoreModal">
+    <div style="font-size:60px;">🏆</div>
+    <h2>Quiz Finished!</h2>
+    <div id="scoreText" style="font-size:20px; font-weight:bold; margin:10px 0;"></div>
+    <p id="percentageText" style="color:var(--text-light);"></p>
+    <div style="display:flex; gap:10px; margin-top:20px;">
+        <button class="btn secondary" onclick="reviewWrong()" style="color:var(--danger); border-color:var(--danger);">Review Wrong</button>
+        <button class="btn" onclick="closeScoreModal()">Done</button>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ============================================
+// FIREBASE CONFIGURATION
+// ============================================
+const firebaseConfig = {
+  apiKey: "AIzaSyDLTwNsrpdoCQ4a98HdPFPQ0h0PUeIoBzE",
+  authDomain: "quizifyy-40385.firebaseapp.com",
+  databaseURL: "https://quizifyy-40385-default-rtdb.firebaseio.com",
+  projectId: "quizifyy-40385",
+  storageBucket: "quizifyy-40385.firebasestorage.app",
+  messagingSenderId: "609021340102",
+  appId: "1:609021340102:web:170840eaad28da3d0feac7",
+  measurementId: "G-CG09WY4468"
+};
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+// ============================================
+// GLOBAL VARIABLES
+// ============================================
+let currentUser = null;
+let questions = [];
+let sections = ['General', 'Science', 'History'];
+let results = [];
+let testQ = [], currIdx = 0, score = 0, timerInterval, timePerQ = 0;
+let isEditMode = false;
+let editIndex = -1;
+
+// ============================================
+// AUTHENTICATION FUNCTIONS
+// ============================================
+function switchAuthTab(tab) {
+    document.querySelectorAll('.auth-tab').forEach(btn => btn.classList.remove('active'));
+    if(tab === 'login') {
+        document.querySelector('.auth-tab:nth-child(1)').classList.add('active');
+        document.getElementById('loginForm').style.display = 'block';
+        document.getElementById('registerForm').style.display = 'none';
+    } else {
+        document.querySelector('.auth-tab:nth-child(2)').classList.add('active');
+        document.getElementById('loginForm').style.display = 'none';
+        document.getElementById('registerForm').style.display = 'block';
+    }
+}
+
+async function loginUser() {
+    const email = document.getElementById('loginEmail').value.trim();
+    const password = document.getElementById('loginPassword').value;
+    if (!email || !password) return showToast('Fill all fields', 'warning');
+    
+    try {
+        const userCredential = await auth.signInWithEmailAndPassword(email, password);
+        currentUser = userCredential.user;
+        await loadUserData();
+        showScreen('homeScreen');
+        showToast('Login successful!');
+    } catch (error) {
+        showToast(error.message, 'danger');
+    }
+}
+
+async function registerUser() {
+    const name = document.getElementById('registerName').value.trim();
+    const email = document.getElementById('registerEmail').value.trim();
+    const password = document.getElementById('registerPassword').value;
+    if (!name || !email || !password) return showToast('Fill all fields', 'warning');
+    
+    try {
+        const userCredential = await auth.createUserWithEmailAndPassword(email, password);
+        currentUser = userCredential.user;
+        await db.collection('users').doc(currentUser.uid).set({ name, email });
+        await initializeUserData();
+        showScreen('homeScreen');
+    } catch (error) {
+        showToast(error.message, 'danger');
+    }
+}
+
+async function loadUserData() {
+    if (!currentUser) return;
+    try {
+        const doc = await db.collection('userData').doc(currentUser.uid).get();
+        if (doc.exists) {
+            const data = doc.data();
+            questions = data.questions || [];
+            sections = data.sections || ['General', 'Science', 'History'];
+            results = data.results || [];
+        } else {
+            await initializeUserData();
+        }
+        updateStats();
+        renderSections();
+        renderSectionDropdown('sectionSelect');
+    } catch (e) { loadFromLocalStorage(); }
+}
+
+async function initializeUserData() {
+    const data = { questions: [], sections: ['General', 'Science', 'History'], results: [] };
+    await db.collection('userData').doc(currentUser.uid).set(data);
+    questions = []; sections = data.sections; results = [];
+    saveToLocalStorage();
+}
+
+function logout() {
+    auth.signOut().then(() => {
+        currentUser = null;
+        showScreen('authScreen');
+    });
+}
+
+// ============================================
+// DATA SYNC & LOCAL STORAGE
+// ============================================
+async function syncToCloud() {
+    if (!currentUser) return;
+    await db.collection('userData').doc(currentUser.uid).update({
+        questions, sections, results, lastSync: new Date().toISOString()
+    });
+    showToast('Synced to Cloud!');
+}
+
+async function syncFromCloud() {
+    if (!confirm('Replace local with cloud data?')) return;
+    await loadUserData();
+    showToast('Downloaded from Cloud!');
+}
+
+function saveToLocalStorage() {
+    const data = { questions, sections, results };
+    localStorage.setItem(`quizData_${currentUser?.uid || 'anon'}`, JSON.stringify(data));
+}
+
+function loadFromLocalStorage() {
+    const saved = localStorage.getItem(`quizData_${currentUser?.uid || 'anon'}`);
+    if (saved) {
+        const data = JSON.parse(saved);
+        questions = data.questions || [];
+        sections = data.sections || [];
+    }
+}
+
+// CORE APP LOGIC
+// ============================================
+function enterApp() {
+    document.getElementById('landingPage').classList.add('hide-landing');
+    document.getElementById('app').style.display = 'block';
+    auth.onAuthStateChanged(user => {
+        if (user) { currentUser = user; loadUserData(); showScreen('homeScreen'); }
+        else { showScreen('authScreen'); }
+    });
+}
+
+function showScreen(id) {
+    const screens = ['authScreen', 'homeScreen', 'addQuestion', 'dailyTest', 'quizScreen', 'settingsScreen', 'manageList', 'syncScreen'];
+    screens.forEach(s => document.getElementById(s).style.display = 'none');
+    document.getElementById(id).style.display = 'block';
+    
+    if (id === 'manageList') renderQuestionList();
+    if (id === 'settingsScreen') { renderSections(); renderHistory(); }
+    if (id === 'dailyTest') renderTestSectionDropdown();
+    updateStats();
+}
+
+// ============================================
+// QUESTION MANAGEMENT
+// ============================================
+function openAddScreen() {
+    isEditMode = false;
+    document.getElementById('addScreenTitle').innerText = "Add Question";
+    clearInputs();
+    renderSectionDropdown('sectionSelect');
+    showScreen('addQuestion');
+}
+
+function clearInputs() {
+    document.getElementById('questionText').value = '';
+    ['A','B','C','D'].forEach(o => document.getElementById('option'+o).value = '');
+    document.getElementById('explanationText').value = '';
+}
+
+function saveQuestion() {
+    const q = document.getElementById('questionText').value.trim();
+    const opts = ['A','B','C','D'].map(x => document.getElementById('option'+x).value.trim());
+    const ans = parseInt(document.getElementById('correctAnswer').value);
+    const sec = document.getElementById('sectionSelect').value;
+    const exp = document.getElementById('explanationText').value.trim();
+
+    if (!q || opts.some(o => !o)) return showToast('Fill all fields!', 'warning');
+
+    const qObj = { id: Date.now(), q, options: opts, answer: ans, section: sec, explanation: exp };
+
+    if (isEditMode) questions[editIndex] = qObj;
+    else questions.push(qObj);
+
+    saveToLocalStorage();
+    if (currentUser) syncToCloud();
+    showScreen('homeScreen');
+    showToast('Saved Successfully!');
+}
+
+function renderQuestionList() {
+    const term = document.getElementById('searchBar').value.toLowerCase();
+    const list = document.getElementById('qListContainer');
+    list.innerHTML = '';
+    questions.filter(q => q.q.toLowerCase().includes(term)).forEach((q, idx) => {
+        const div = document.createElement('div');
+        div.className = 'q-card';
+        div.innerHTML = `<div>${q.q}</div><div class="q-actions">
+            <button class="icon-btn" onclick="editQuestion(${questions.indexOf(q)})"><i class="fas fa-pen"></i></button>
+            <button class="icon-btn" onclick="deleteQuestion(${questions.indexOf(q)})"><i class="fas fa-trash"></i></button>
+        </div>`;
+        list.appendChild(div);
+    });
+}
+
+function deleteQuestion(idx) {
+    if(confirm('Delete?')) { questions.splice(idx, 1); saveToLocalStorage(); renderQuestionList(); }
+}
+
+function editQuestion(idx) {
+    isEditMode = true; editIndex = idx;
+    const q = questions[idx];
+    document.getElementById('questionText').value = q.q;
+    document.getElementById('sectionSelect').value = q.section;
+    showScreen('addQuestion');
+}
+
+// ============================================
+// QUIZ ENGINE
+// ============================================
+function renderTestSectionDropdown() {
+    const sel = document.getElementById('testSection');
+    sel.innerHTML = '<option value="mix">Mix All Subjects</option>' + 
+                    sections.map(s => `<option value="${s}">${s}</option>`).join('');
+}
+
+function startTest() {
+    const sec = document.getElementById('testSection').value;
+    const qty = parseInt(document.getElementById('numQuestions').value);
+    timePerQ = parseInt(document.getElementById('timerSetting').value);
+    let pool = questions.filter(q => sec === 'mix' || q.section === sec);
+    if (pool.length === 0) return showToast('No questions here!', 'warning');
+    testQ = pool.sort(() => 0.5 - Math.random()).slice(0, qty);
+    currIdx = 0; score = 0;
+    showScreen('quizScreen');
+    loadQuestion();
+}
+
+function loadQuestion() {
+    if (currIdx >= testQ.length) return finishQuiz();
+    const q = testQ[currIdx];
+    document.getElementById('qText').innerText = q.q;
+    document.getElementById('progressText').innerText = `${currIdx + 1} / ${testQ.length}`;
+    document.getElementById('progressBar').style.width = `${((currIdx)/testQ.length)*100}%`;
+    document.getElementById('optionsContainer').style.pointerEvents = 'auto';
+    document.getElementById('explanationBox').style.display = 'none';
+    for (let i = 0; i < 4; i++) {
+        const btn = document.getElementById('opt'+i);
+        btn.innerText = q.options[i];
+        btn.className = 'option';
+    }
+}
+
+function handleAnswer(selected) {
+    const q = testQ[currIdx];
+    document.getElementById('optionsContainer').style.pointerEvents = 'none';
+    const opts = document.querySelectorAll('.option');
+    if (selected === q.answer) { opts[selected].classList.add('correct'); score++; }
+    else { if(selected !== -1) opts[selected].classList.add('wrong'); opts[q.answer].classList.add('correct'); }
+    if (q.explanation) {
+        document.getElementById('explanationContent').innerText = q.explanation;
+        document.getElementById('explanationBox').style.display = 'block';
+    } else { setTimeout(nextQuestion, 1200); }
+}
+
+function nextQuestion() { currIdx++; loadQuestion(); }
+
+// --- FIXED: ADDED QUIT FUNCTIONALITY ---
+function quitQuiz() {
+    if(confirm("Are you sure you want to quit the quiz? Your progress will be lost.")) {
+        // Reset quiz state
+        currIdx = 0;
+        score = 0;
+        testQ = [];
+        // Go to home
+        showScreen('homeScreen');
+        showToast("Quiz quit.", 'warning');
+    }
+}
+
+function finishQuiz() {
+    const res = { date: new Date().toLocaleDateString(), score, total: testQ.length, percentage: Math.round((score/testQ.length)*100) };
+    results.push(res);
+    saveToLocalStorage();
+    document.getElementById('scoreText').innerText = `${score} / ${testQ.length}`;
+    document.getElementById('scoreModal').style.display = 'block';
+}
+
+function closeScoreModal() {
+    document.getElementById('scoreModal').style.display = 'none';
+    showScreen('homeScreen');
+}
+
+// ============================================
+// SMART IMPORT / EXPORT
+// ============================================
+function exportData() {
+    const data = { questions, sections, results, version: "2.0" };
+    const blob = new Blob([JSON.stringify(data, null, 2)], {type: "application/json"});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `quizify_backup.json`;
+    a.click();
+}
+
+function importData(input) {
+    const file = input.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        try {
+            const imported = JSON.parse(e.target.result);
+            if (!imported.questions) return showToast('Invalid File', 'danger');
+
+            let added = 0;
+            let skipped = 0;
+
+            // --- SMART MERGE LOGIC ---
+            imported.questions.forEach(newQ => {
+                const exists = questions.some(oldQ => 
+                    oldQ.q.trim().toLowerCase() === newQ.q.trim().toLowerCase() && 
+                    oldQ.section === newQ.section
+                );
+
+                if (!exists) {
+                    questions.push(newQ);
+                    added++;
+                    if (!sections.includes(newQ.section)) sections.push(newQ.section);
+                } else {
+                    skipped++;
+                }
+            });
+
+            saveToLocalStorage();
+            if (currentUser) syncToCloud();
+            
+            updateStats();
+            renderSections();
+            renderSectionDropdown('sectionSelect');
+            
+            showToast(`Smart Import: ${added} added, ${skipped} skipped (duplicates).`);
+            showScreen('homeScreen');
+        } catch (err) { showToast('Error reading file', 'danger'); }
+    };
+    reader.readAsText(file);
+    input.value = ''; // Reset input
+}
+
+// ============================================
+// UTILITIES
+// ============================================
+function updateStats() {
+    document.getElementById('totalQStat').innerText = questions.length;
+    document.getElementById('testsTakenStat').innerText = results.length;
+}
+
+function renderSectionDropdown(id) {
+    const sel = document.getElementById(id);
+    if(sel) sel.innerHTML = sections.map(s => `<option value="${s}">${s}</option>`).join('');
+}
+
+// --- UPDATED: SHOW COUNTS IN SETTINGS ---
+function renderSections() {
+    const container = document.getElementById('sectionsList');
+    
+    // Count questions per section
+    const counts = {};
+    // Initialize 0 for all existing sections
+    sections.forEach(s => counts[s] = 0);
+    // Count active questions
+    questions.forEach(q => {
+        if (counts[q.section] !== undefined) counts[q.section]++;
+        else counts[q.section] = 1; // For safety
+    });
+
+    container.innerHTML = sections.map(s => {
+        const count = counts[s] || 0;
+        return `
+        <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(255,255,255,0.5); padding:10px 15px; border-radius:12px; border:1px solid rgba(0,0,0,0.05);">
+            <span style="font-weight:500;">${s}</span>
+            <span style="font-size:12px; font-weight:700; background:var(--glass-bg); padding:4px 8px; border-radius:8px; color:#667eea;">${count} Qs</span>
+        </div>`;
+    }).join('');
+}
+
+function addSection() {
+    const val = document.getElementById('newSection').value.trim();
+    if(val && !sections.includes(val)) { 
+        sections.push(val); 
+        saveToLocalStorage(); 
+        renderSections(); 
+        renderSectionDropdown('sectionSelect');
+        document.getElementById('newSection').value = '';
+    }
+}
+
+function renderHistory() {
+    const div = document.getElementById('resultsTable');
+    div.innerHTML = results.slice(-5).reverse().map(r => `<div style="border-bottom:1px solid #ddd; padding:5px;">${r.date}: ${r.score}/${r.total} (${r.percentage}%)</div>`).join('');
+}
+
+function toggleDarkMode() {
+    document.body.classList.toggle('dark');
+}
+
+function showToast(msg, type) {
+    const t = document.getElementById('toast');
+    t.innerText = msg;
+    t.style.background = type === 'danger' ? 'red' : 'var(--primary-grad)';
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+window.onload = () => { if(currentUser) loadUserData(); renderSectionDropdown('sectionSelect'); };
+</script>
+</body>
+</html>
